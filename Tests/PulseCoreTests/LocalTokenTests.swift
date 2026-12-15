@@ -2,6 +2,11 @@ import Testing
 @testable import PulseCore
 
 @Suite struct LocalTokenTests {
+    @Test func resumesSplitRecordsAndSkipsOversizedLines() async throws {
+        let totals = try await LocalTokenFixtures.chunkBoundaryTotals()
+        #expect(totals == [2, 4])
+    }
+
     @Test func mergesRepliesAndHandlesIncompleteLines() async throws {
         let samples = try await LocalTokenFixtures.samples()
         #expect(samples.map { $0?.total } == [nil, 105, 105, 214, 217, 217, nil, 105, 320])
