@@ -108,6 +108,7 @@ actor LocalTokenReader {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: now)
         guard let start = calendar.date(byAdding: .day, value: 1 - TokenHistory.days, to: today) else { return nil }
+        var chunk = Data(count: 1_048_576)
         var incomplete = false
         var seen = Set<URL>()
         var combined: [Key: Reading] = [:]
@@ -121,7 +122,7 @@ actor LocalTokenReader {
                 guard let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
                       modified >= start else { continue }
                 seen.insert(file)
-                autoreleasepool { update(file, modified: modified, start: start, compressed: compressed) }
+                autoreleasepool { update(file, modified: modified, start: start, compressed: compressed, chunk: &chunk) }
                 if compressed && cursors[file] == nil { incomplete = true }
                 guard let cursor = cursors[file] else { continue }
                 for (key, reading) in cursor.readings where reading.date >= start && reading.date <= now {
@@ -142,7 +143,7 @@ actor LocalTokenReader {
         return !history.daily.isEmpty || incomplete ? history : nil
     }
 
-    private func update(_ file: URL, modified: Date, start: Date, compressed: Bool) {
+    private func update(_ file: URL, modified: Date, start: Date, compressed: Bool, chunk: inout Data) {
         var info = stat()
         guard lstat(file.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG else {
             cursors[file] = nil
@@ -175,18 +176,31 @@ actor LocalTokenReader {
         var skipLongLine = false
         func consume(_ bytes: Data) {
             position += bytes.count
-            buffer.append(bytes)
-            var begin = buffer.startIndex
-            while let newline = buffer[begin...].firstIndex(of: 10) {
-                if !skipLongLine { parse(buffer[begin..<newline], into: &cursor, readings: &readings, start: start) }
-                skipLongLine = false
-                begin = newline + 1
+            // Parse complete lines in place. Only a line spanning chunks needs a copy.
+            var begin = bytes.startIndex
+            bytes.withUnsafeBytes { raw in
+                while let index = raw[(begin - bytes.startIndex)...].firstIndex(of: 10) {
+                    let newline = bytes.startIndex + index
+                    if !skipLongLine {
+                        if buffer.isEmpty {
+                            parse(bytes[begin..<newline], into: &cursor, readings: &readings, start: start)
+                        } else {
+                            buffer.append(bytes[begin..<newline])
+                            parse(buffer, into: &cursor, readings: &readings, start: start)
+                            buffer.removeAll(keepingCapacity: true)
+                        }
+                    }
+                    skipLongLine = false
+                    begin = newline + 1
+                    cursor.offset = position - (bytes.endIndex - begin)
+                }
             }
-            cursor.offset = position - (buffer.endIndex - begin)
-            buffer = Data(buffer[begin...])
-            if buffer.count > 4_194_304 {
-                buffer.removeAll()
-                skipLongLine = true
+            if !skipLongLine && begin < bytes.endIndex {
+                buffer.append(bytes[begin...])
+                if buffer.count > 4_194_304 {
+                    buffer.removeAll()
+                    skipLongLine = true
+                }
             }
         }
         if compressed {
@@ -194,10 +208,13 @@ actor LocalTokenReader {
                 try CompressedSession.read(handle, consume: consume)
             } catch { return }
         } else {
-            guard (try? handle.seek(toOffset: UInt64(cursor.offset))) != nil else { return }
             while position < size && !Task.isCancelled {
-                guard let bytes = try? handle.read(upToCount: min(1_048_576, size - position)), !bytes.isEmpty else { return }
-                consume(bytes)
+                let count = chunk.withUnsafeMutableBytes { raw in
+                    pread(handle.fileDescriptor, raw.baseAddress, min(raw.count, size - position), off_t(position))
+                }
+                if count < 0 && errno == EINTR { continue }
+                guard count > 0 else { return }
+                autoreleasepool { consume(chunk.prefix(count)) }
             }
         }
         if Task.isCancelled { return }
