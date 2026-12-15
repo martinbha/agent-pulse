@@ -2,16 +2,12 @@ import AppKit
 
 enum PulseImages {
     // Size the SVG before SwiftUI rasterizes it at the display scale.
-    static let panelIcon = appIcon(size: NSSize(width: 48, height: 48))
-
-    static func appIcon(size: NSSize? = nil) -> NSImage? {
-        resourceImage(
-            named: "pulse-icon",
-            extension: "svg",
-            size: size,
-            accessibilityDescription: "Pulse"
-        )
-    }
+    static let panelIcon = resourceImage(
+        named: "pulse-icon",
+        extension: "svg",
+        size: NSSize(width: 48, height: 48),
+        accessibilityDescription: "Pulse"
+    )
 
     private static let symbols = Dictionary(uniqueKeysWithValues: AgentKind.allCases.compactMap { agent in
         resourceImage(named: agent.rawValue + "-logo", extension: "svg", size: NSSize(width: 64, height: 64))
@@ -25,7 +21,7 @@ enum PulseImages {
     private static func resourceImage(
         named name: String,
         extension fileExtension: String,
-        size: NSSize?,
+        size: NSSize,
         accessibilityDescription: String? = nil
     ) -> NSImage? {
         let urls = [
@@ -38,9 +34,7 @@ enum PulseImages {
                 continue
             }
 
-            if let size {
-                image.size = size
-            }
+            image.size = size
             image.accessibilityDescription = accessibilityDescription
             return image
         }
