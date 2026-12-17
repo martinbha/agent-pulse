@@ -164,7 +164,7 @@ private final class Studio {
         backdrop.level = NSWindow.Level(rawValue: window.level.rawValue - 1)
         backdrop.setFrame(rect, display: false)
         backdropView.menuBarHeight = menuBarHeight
-        backdropView.pills = pills.map { (NSRect(x: $0.frame.minX - rect.minX, y: $0.frame.minY - rect.minY,
+        backdropView.pills = pills.map { (NSRect(x: (rect.width - $0.frame.width) / 2, y: $0.frame.minY - rect.minY,
                                                  width: $0.frame.width, height: $0.frame.height), $0.image) }
         backdropView.needsDisplay = true
         backdrop.orderFront(nil)
@@ -282,7 +282,7 @@ struct ReadmeScreenshots {
 
             // Usage details with trends, models and projects.
             try await studio.click(panel, x: 60, y: 207)
-            try await studio.click(panel, x: 230, y: 568)
+            try await studio.click(panel, x: 230, y: panel.frame.height - 84)
             if let content = panel.contentView { scrollToBottom(content) }
             try await Task.sleep(for: .milliseconds(400))
             try await studio.placeBackdrop(panelRect(), below: panel, menuBarHeight: menuBar, pills: item)

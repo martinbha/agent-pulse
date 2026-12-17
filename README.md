@@ -20,7 +20,7 @@ sign-ins. It needs no custom hooks or local server.
     <td width="50%" valign="top" align="center">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/panel-dark.webp">
-        <img src="docs/screenshots/panel.webp" width="400" alt="Pulse menu bar pills reading 24/68 and 12/41, with the dropdown showing Claude Code and Codex limits, three Claude sessions, and 30-day usage">
+        <img src="docs/screenshots/panel.webp" width="400" alt="Pulse menu bar and dropdown showing limits for three providers, live sessions, and 30-day usage">
       </picture>
       <br>
       <sub><b>Menu bar and dropdown</b>: limits, reset times and live sessions</sub>
