@@ -10,10 +10,6 @@ public final class PulseAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
-        if let appIcon = PulseImages.appIcon() {
-            NSApplication.shared.applicationIconImage = appIcon
-        }
-
         guard let runtime else { return }
         self.statusItemController = StatusItemController(runtime: runtime)
     }

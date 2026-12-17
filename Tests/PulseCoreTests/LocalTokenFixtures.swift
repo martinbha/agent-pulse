@@ -3,6 +3,32 @@ import libzstd
 @testable import PulseCore
 
 enum LocalTokenFixtures {
+    static func chunkBoundaryTotals() async throws -> [Int?] {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("chunks.jsonl")
+        let now = Date()
+        let timestamp = ISO8601DateFormatter().string(from: now)
+        func record(_ id: Int) -> String {
+            """
+            {"type":"assistant","timestamp":"\(timestamp)","message":{"id":"\(id)","model":"example","usage":{"input_tokens":1}}}
+            """
+        }
+        let reader = LocalTokenReader()
+        // Split a valid record across multiple reads and end with a partial record.
+        let padding = String(repeating: " ", count: 2_100_000)
+        let first = record(1) + "\n" + padding + record(2) + "\n" + record(3).dropLast()
+        try Data(first.utf8).write(to: file)
+        let initial = await reader.history(in: [root], now: now)?.totals[.today]?.total
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(("}\n" + String(repeating: "x", count: 5_500_000) + "\n" + record(4)).utf8))
+        try handle.close()
+        let updated = await reader.history(in: [root], now: now)?.totals[.today]?.total
+        return [initial, updated]
+    }
+
     static func samples() async throws -> [LocalTokenUsage?] {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let folder = root.appendingPathComponent("project/subagents")
